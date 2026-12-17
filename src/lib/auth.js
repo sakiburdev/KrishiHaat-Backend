@@ -75,7 +75,7 @@ export const auth = betterAuth({
             }
             data.farmName = farmName;
           } else {
-            delete data.farmName;
+            data.farmName = undefined;
           }
 
           return { data };
