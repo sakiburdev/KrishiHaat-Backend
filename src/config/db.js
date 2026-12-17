@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { MongoClient } from "mongodb";
 import { env } from "./env.js";
 
 let connectionPromise = null;
@@ -14,3 +15,6 @@ export const connectDB = () => {
   }
   return connectionPromise;
 };
+
+export const mongoClient = new MongoClient(env.mongodbUri);
+export const authDb = mongoClient.db();
