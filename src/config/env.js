@@ -16,15 +16,15 @@ export const env = {
   isProduction: process.env.NODE_ENV === "production",
 
   betterAuthUrl: stripTrailingSlash(
-    process.env.BETTER_AUTH_URL || "http://localhost:5000",
+    process.env.BETTER_AUTH_URL || "http://localhost:5000"
   ),
   clientUrl: stripTrailingSlash(
-    process.env.CLIENT_URL || "http://localhost:3000",
+    process.env.CLIENT_URL || "http://localhost:3000"
   ),
 
   mongodbUri: requireEnv("MONGODB_URI"),
 
-  betterAuthSecret: process.env.BETTER_AUTH_SECRET,
+  betterAuthSecret: requireEnv("BETTER_AUTH_SECRET"),
 
   googleClientId: process.env.GOOGLE_CLIENT_ID,
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
