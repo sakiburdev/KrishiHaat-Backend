@@ -10,12 +10,17 @@ export const batchRouter = Router();
 
 // Public
 batchRouter.get("/", batchController.list);
-
 batchRouter.get("/my", verifyToken, verifyOperator, batchController.myBatches);
-
 batchRouter.get("/:id", batchController.getById);
 
-// Verified operators only
+// buyer list
+batchRouter.get(
+  "/:id/orders",
+  verifyToken,
+  verifyOperator,
+  batchController.listOrders,
+);
+
 batchRouter.post(
   "/",
   verifyToken,
@@ -23,10 +28,27 @@ batchRouter.post(
   requireVerifiedOperator,
   batchController.create,
 );
+
 batchRouter.patch(
   "/:id",
   verifyToken,
   verifyOperator,
   requireVerifiedOperator,
   batchController.update,
+);
+
+batchRouter.patch(
+  "/:id/status",
+  verifyToken,
+  verifyOperator,
+  requireVerifiedOperator,
+  batchController.changeStatus,
+);
+
+batchRouter.delete(
+  "/:id",
+  verifyToken,
+  verifyOperator,
+  requireVerifiedOperator,
+  batchController.remove,
 );
