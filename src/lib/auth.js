@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { authDb } from "../config/db.js";
@@ -48,6 +48,26 @@ export const auth = betterAuth({
         input: false,
       },
     },
+  },
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+
+      const password = ctx.body?.password;
+      const strong =
+        typeof password === "string" &&
+        password.length >= 6 &&
+        /[a-z]/.test(password) &&
+        /[A-Z]/.test(password);
+
+      if (!strong) {
+        throw new APIError("BAD_REQUEST", {
+          message:
+            "Password must be at least 6 characters and include an uppercase and a lowercase letter.",
+        });
+      }
+    }),
   },
 
   databaseHooks: {
