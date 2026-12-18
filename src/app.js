@@ -5,6 +5,7 @@ import { env } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { auth } from "./lib/auth.js";
 import { sendSuccess } from "./lib/http-error.js";
+import router from "./routes/index.js";
 import { notFound } from "./middleware/not-found.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
@@ -24,15 +25,15 @@ app.use(express.urlencoded({ extended: true }));
 
 // Health check
 app.get("/", (req, res) => {
-  sendSuccess(res, {
-    message: "KrishiHaat Server is running",
-  });
+  sendSuccess(res, { message: "KrishiHaat Server is running" });
 });
 
 app.use(async (req, res, next) => {
   await connectDB();
   next();
 });
+
+app.use("/api", router);
 
 app.use(notFound);
 app.use(errorHandler);
