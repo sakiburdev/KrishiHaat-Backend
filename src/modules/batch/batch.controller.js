@@ -1,5 +1,7 @@
 import batchService from "./batch.service.js";
+import fulfilmentService from "./batch.fulfilment.service.js";
 import { sendError, sendSuccess } from "../../lib/http-error.js";
+import { BATCH_STATUS } from "../../lib/constants.js";
 
 const sendFailure = (res, result) => {
   switch (result.status) {
@@ -29,6 +31,30 @@ const sendFailure = (res, result) => {
         409,
         "CONFLICT",
         "The batch changed while you were saving. Please reload and try again.",
+      );
+      return true;
+    case "has_orders":
+      sendError(
+        res,
+        409,
+        "CONFLICT",
+        "This batch has paid orders, so it cannot be deleted.",
+      );
+      return true;
+    case "invalid_status":
+      sendError(
+        res,
+        400,
+        "VALIDATION_ERROR",
+        "Status must be dispatched, delivered or cancelled.",
+      );
+      return true;
+    case "invalid_transition":
+      sendError(
+        res,
+        409,
+        "CONFLICT",
+        `Cannot change a batch from ${result.from} to ${result.to}.`,
       );
       return true;
     case "invalid":
@@ -87,4 +113,56 @@ const update = async (req, res) => {
   });
 };
 
-export default { list, getById, myBatches, create, update };
+const remove = async (req, res) => {
+  const result = await fulfilmentService.remove(req.currentUser, req.params.id);
+  if (sendFailure(res, result)) return;
+
+  sendSuccess(res, { message: "Batch deleted successfully." });
+};
+
+const changeStatus = async (req, res) => {
+  const result = await fulfilmentService.changeStatus(
+    req.currentUser,
+    req.params.id,
+    req.body?.status,
+  );
+  if (sendFailure(res, result)) return;
+
+  const message =
+    result.batch.status === BATCH_STATUS.CANCELLED
+      ? "Batch cancelled. Paid orders are now marked as refund pending."
+      : `Batch marked as ${result.batch.status}.`;
+
+  sendSuccess(res, {
+    message,
+    data: { batch: result.batch, ordersUpdated: result.ordersUpdated },
+  });
+};
+
+const listOrders = async (req, res) => {
+  const result = await fulfilmentService.listOrders(
+    req.currentUser.email,
+    req.params.id,
+  );
+  if (sendFailure(res, result)) return;
+
+  sendSuccess(res, {
+    message: "Batch orders loaded.",
+    data: {
+      batch: result.batch,
+      summary: result.summary,
+      orders: result.orders,
+    },
+  });
+};
+
+export default {
+  list,
+  getById,
+  myBatches,
+  create,
+  update,
+  remove,
+  changeStatus,
+  listOrders,
+};
