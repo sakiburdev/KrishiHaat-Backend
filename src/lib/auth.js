@@ -113,7 +113,7 @@ export const auth = betterAuth({
   plugins: [
     jwt({
       jwt: {
-        expirationTime: "1h",
+        expirationTime: "3d",
         definePayload: ({ user }) => ({
           id: user.id,
           email: user.email,
