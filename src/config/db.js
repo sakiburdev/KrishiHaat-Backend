@@ -2,12 +2,17 @@ import mongoose from "mongoose";
 import { MongoClient } from "mongodb";
 import { env } from "./env.js";
 
+export const DB_NAME = "KrishiHaat";
+
 let connectionPromise = null;
 
 export const connectDB = () => {
   if (!connectionPromise) {
     connectionPromise = mongoose
-      .connect(env.mongodbUri, { serverSelectionTimeoutMS: 10000 })
+      .connect(env.mongodbUri, {
+        dbName: DB_NAME,
+        serverSelectionTimeoutMS: 10000,
+      })
       .catch((error) => {
         connectionPromise = null;
         throw error;
@@ -17,4 +22,4 @@ export const connectDB = () => {
 };
 
 export const mongoClient = new MongoClient(env.mongodbUri);
-export const authDb = mongoClient.db();
+export const authDb = mongoClient.db(DB_NAME);
