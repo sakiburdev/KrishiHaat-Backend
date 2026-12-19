@@ -2,7 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { env } from "../config/env.js";
 import { AppError } from "../lib/http-error.js";
 
-const jwks = createRemoteJWKSet(new URL(`${env.betterAuthUrl}/api/auth/jwks`));
+const jwks = createRemoteJWKSet(new URL(`${env.serverUrl}/api/auth/jwks`));
 
 export const verifyToken = async (req, res, next) => {
   const [scheme, token] = (req.headers.authorization || "").split(" ");
@@ -12,7 +12,6 @@ export const verifyToken = async (req, res, next) => {
   }
 
   let payload;
-
   try {
     ({ payload } = await jwtVerify(token, jwks, {
       issuer: env.betterAuthUrl,
