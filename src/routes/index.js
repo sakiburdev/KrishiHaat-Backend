@@ -9,6 +9,7 @@ import {
   adminStatsRouter,
 } from "../modules/stats/stats.routes.js";
 import { adminRouter } from "../modules/admin/admin.routes.js";
+import { aiRouter } from "../modules/ai/ai.routes.js";
 
 const router = Router();
 
@@ -18,6 +19,7 @@ router.use("/batches", batchRouter);
 router.use("/orders", orderRouter);
 router.use("/payments", paymentRouter);
 router.use("/operator/stats", operatorStatsRouter);
+router.use("/ai", aiRouter);
 
 router.use("/admin/crops", adminCropRouter);
 router.use("/admin/stats", adminStatsRouter);
