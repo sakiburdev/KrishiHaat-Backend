@@ -1,5 +1,6 @@
 import batchService from "./batch.service.js";
 import fulfilmentService from "./batch.fulfilment.service.js";
+import { attachFarmRatings, listReviews } from "./batch.rating.js";
 import { sendError, sendSuccess } from "../../lib/http-error.js";
 import { BATCH_STATUS } from "../../lib/constants.js";
 
@@ -73,6 +74,7 @@ const sendFailure = (res, result) => {
 
 const list = async (req, res) => {
   const data = await batchService.list(req.query);
+  data.batches = await attachFarmRatings(data.batches);
   sendSuccess(res, { message: "Batches loaded.", data });
 };
 
@@ -80,7 +82,13 @@ const getById = async (req, res) => {
   const result = await batchService.getById(req.params.id);
   if (sendFailure(res, result)) return;
 
-  sendSuccess(res, { message: "Batch loaded.", data: { batch: result.batch } });
+  const [batch] = await attachFarmRatings([result.batch]);
+  sendSuccess(res, { message: "Batch loaded.", data: { batch } });
+};
+
+const reviews = async (req, res) => {
+  const items = await listReviews(req.params.id);
+  sendSuccess(res, { message: "Reviews loaded.", data: { reviews: items } });
 };
 
 const myBatches = async (req, res) => {
@@ -159,6 +167,7 @@ const listOrders = async (req, res) => {
 export default {
   list,
   getById,
+  reviews,
   myBatches,
   create,
   update,
