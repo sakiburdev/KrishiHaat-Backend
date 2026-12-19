@@ -3,6 +3,7 @@ import { userRouter } from "../modules/user/user.routes.js";
 import { cropRouter, adminCropRouter } from "../modules/crop/crop.routes.js";
 import { batchRouter } from "../modules/batch/batch.routes.js";
 import { orderRouter } from "../modules/order/order.routes.js";
+import { reviewRouter } from "../modules/order/order.review.routes.js";
 import { paymentRouter } from "../modules/payment/payment.routes.js";
 import {
   operatorStatsRouter,
@@ -17,6 +18,7 @@ router.use("/users", userRouter);
 router.use("/crops", cropRouter);
 router.use("/batches", batchRouter);
 router.use("/orders", orderRouter);
+router.use("/orders", reviewRouter);
 router.use("/payments", paymentRouter);
 router.use("/operator/stats", operatorStatsRouter);
 router.use("/ai", aiRouter);
