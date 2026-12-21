@@ -1,7 +1,3 @@
-// Non-destructive image refresh for an existing KrishiHaat database.
-// Unlike seed.js it never drops data: it only updates the `image` field on the
-// ten seeded crops and cascades the same URL to their batches and orders.
-// Usage (from krishihaat-server): npm run update-images
 import mongoose from "mongoose";
 import { connectDB, mongoClient } from "../config/db.js";
 import { CROP_PHOTOS } from "./crop-images.js";

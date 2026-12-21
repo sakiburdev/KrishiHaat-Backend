@@ -1,5 +1,3 @@
-// Genuine crop photographs hosted on Wikimedia Commons (direct thumb URLs).
-// Keep this map in sync with krishihaat-client/src/lib/crop-images.js.
 export const CROP_PHOTOS = {
   "Himsagar Mango":
     "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Mango_Himsagar_Asit_ftg.jpg/960px-Mango_Himsagar_Asit_ftg.jpg",
