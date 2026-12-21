@@ -13,6 +13,7 @@ import { Crop } from "../modules/crop/crop.model.js";
 import { Batch } from "../modules/batch/batch.model.js";
 import { Order } from "../modules/order/order.model.js";
 import { Payment } from "../modules/payment/payment.model.js";
+import { cropPhoto } from "./crop-images.js";
 
 if (!process.argv.includes("--yes")) {
   console.log(
@@ -25,8 +26,7 @@ if (!process.argv.includes("--yes")) {
 const DAY = 24 * 60 * 60 * 1000;
 const daysFromNow = (days) => new Date(Date.now() + days * DAY);
 
-const picture = (label, color = "E8A317") =>
-  `https://placehold.co/800x600/${color}/1F1B16/png?text=${encodeURIComponent(label)}`;
+const picture = (cropName) => cropPhoto(cropName);
 
 // Demo accounts
 
@@ -382,6 +382,7 @@ const STATES = {
     record: TRANSACTION_STATUS.CANCELLED,
   },
 };
+
 const KG_TAKEN = ["paid", "dispatched", "delivered", "refund"];
 
 const ORDERS = [
@@ -443,12 +444,14 @@ const ORDERS = [
 const run = async () => {
   await connectDB();
   await mongoose.connection.db.dropDatabase();
+
   await Promise.all(
     [Crop, Batch, Order, Payment].map(async (model) => {
       await model.createCollection();
       await model.syncIndexes();
     }),
   );
+
   console.log("Old data erased.");
 
   // Accounts
@@ -460,11 +463,14 @@ const run = async () => {
     const set = {};
     if (role === "admin") set.role = "admin";
     if (verified) set.isVerified = true;
+
     if (Object.keys(set).length > 0) {
       await User.updateOne({ email: account.email }, { $set: set });
     }
+
     console.log(`  account: ${account.email}`);
   }
+
   const users = new Map(
     (await User.find().lean()).map((user) => [user.email, user]),
   );
@@ -477,10 +483,12 @@ const run = async () => {
       isActive: true,
     })),
   );
+
   const cropByName = new Map(crops.map((crop) => [crop.name, crop]));
 
   // Batches
   const takenKg = {};
+
   for (const order of ORDERS) {
     if (KG_TAKEN.includes(order.state)) {
       takenKg[order.batch] = (takenKg[order.batch] || 0) + order.qty;
@@ -491,13 +499,14 @@ const run = async () => {
     BATCHES.map((batch, index) => {
       const crop = cropByName.get(batch.crop);
       const operator = users.get(batch.operator);
+
       return {
         cropId: crop._id,
         cropName: crop.name,
         category: crop.category,
         title: batch.title,
         description: batch.description,
-        image: picture(batch.title.split(",")[0]),
+        image: crop.image,
         district: batch.district,
         harvestDate: daysFromNow(batch.harvestInDays),
         totalKg: batch.totalKg,
@@ -513,6 +522,7 @@ const run = async () => {
       };
     }),
   );
+
   const batchByKey = new Map(
     BATCHES.map((batch, index) => [batch.key, batchDocs[index]]),
   );
@@ -523,6 +533,7 @@ const run = async () => {
       const batch = batchByKey.get(item.batch);
       const buyer = users.get(item.buyer);
       const state = STATES[item.state];
+
       const totalAmount = roundMoney(
         item.qty * batch.pricePerKg + batch.deliveryCharge,
       );
@@ -562,6 +573,7 @@ const run = async () => {
     orderDocs.map((order, index) => {
       const record = STATES[ORDERS[index].state].record;
       const valid = record === TRANSACTION_STATUS.VALID;
+
       return {
         orderId: order._id,
         batchId: order.batchId,
@@ -591,6 +603,7 @@ const run = async () => {
   );
   console.log("");
   console.log("Demo accounts:");
+
   for (const account of ACCOUNTS) {
     console.log(
       `  ${account.role.padEnd(8)} ${account.email.padEnd(28)} ${account.password}`,
