@@ -181,7 +181,7 @@ const BATCHES = [
     description:
       "Hand-picked Himsagar mangoes from our family orchards in Godagari, packed in bamboo crates.",
     district: "Rajshahi",
-    harvestInDays: 20,
+    harvestInDays: 150,
     totalKg: 2000,
     pricePerKg: 120,
     minOrderKg: 5,
@@ -196,7 +196,7 @@ const BATCHES = [
     description:
       "Large, juicy Fazli mangoes from well tended orchards, ripened naturally without chemicals.",
     district: "Chapainawabganj",
-    harvestInDays: 45,
+    harvestInDays: 210,
     totalKg: 1500,
     pricePerKg: 95,
     minOrderKg: 10,
@@ -211,7 +211,7 @@ const BATCHES = [
     description:
       "Premium Bombai lychees with thin skin and a sweet, juicy bite, packed with leaves to stay fresh.",
     district: "Dinajpur",
-    harvestInDays: 10,
+    harvestInDays: 140,
     totalKg: 300,
     pricePerKg: 260,
     minOrderKg: 5,
@@ -256,7 +256,7 @@ const BATCHES = [
     description:
       "Pure wild honey collected by honey gatherers from the Sundarbans, bottled without heating.",
     district: "Satkhira",
-    harvestInDays: 30,
+    harvestInDays: 100,
     totalKg: 250,
     pricePerKg: 650,
     minOrderKg: 2,
@@ -271,7 +271,7 @@ const BATCHES = [
     description:
       "Fresh Padma hilsa of about one kilogram each, cleaned and packed on ice on the day of the catch.",
     district: "Chandpur",
-    harvestInDays: 25,
+    harvestInDays: 200,
     totalKg: 600,
     pricePerKg: 1450,
     minOrderKg: 2,
@@ -286,7 +286,7 @@ const BATCHES = [
     description:
       "Freshly milled Chinigura rice with a gentle aroma, sealed in clean five kilogram bags.",
     district: "Dinajpur",
-    harvestInDays: 60,
+    harvestInDays: 235,
     totalKg: 3000,
     pricePerKg: 135,
     minOrderKg: 10,
@@ -316,7 +316,7 @@ const BATCHES = [
     description:
       "Red, firm winter tomatoes from Jashore, packed in ventilated crates to avoid bruising.",
     district: "Jashore",
-    harvestInDays: 70,
+    harvestInDays: 90,
     totalKg: 900,
     pricePerKg: 55,
     minOrderKg: 10,
@@ -331,7 +331,7 @@ const BATCHES = [
     description:
       "Deep yellow native turmeric dug fresh from Pabna fields, rich in colour and aroma.",
     district: "Pabna",
-    harvestInDays: 15,
+    harvestInDays: 95,
     totalKg: 200,
     pricePerKg: 210,
     minOrderKg: 5,
@@ -352,6 +352,66 @@ const BATCHES = [
     minOrderKg: 2,
     deliveryCharge: 120,
     status: "cancelled",
+  },
+  {
+    key: "B13",
+    crop: "Country Guava",
+    operator: OP1,
+    title: "Barishal Country Guava, winter crop",
+    description:
+      "Crunchy country guavas from the orchards of Barishal, hand-picked at the right ripeness and packed in padded baskets.",
+    district: "Barishal",
+    harvestInDays: 240,
+    totalKg: 700,
+    pricePerKg: 78,
+    minOrderKg: 5,
+    deliveryCharge: 90,
+    status: "open",
+  },
+  {
+    key: "B14",
+    crop: "Chinigura Rice",
+    operator: OP1,
+    title: "Naogaon Chinigura Rice, new season",
+    description:
+      "Aromatic Chinigura rice from Naogaon, freshly milled and packed in clean ten kilogram bags straight from the farm.",
+    district: "Naogaon",
+    harvestInDays: 195,
+    totalKg: 2400,
+    pricePerKg: 128,
+    minOrderKg: 10,
+    deliveryCharge: 160,
+    status: "open",
+  },
+  {
+    key: "B15",
+    crop: "Native Turmeric",
+    operator: OP2,
+    title: "Bogura Native Turmeric, fresh dug",
+    description:
+      "Deep yellow native turmeric dug fresh from Bogura fields, cleaned and packed with its natural aroma intact.",
+    district: "Bogura",
+    harvestInDays: 95,
+    totalKg: 1200,
+    pricePerKg: 195,
+    minOrderKg: 5,
+    deliveryCharge: 110,
+    status: "open",
+  },
+  {
+    key: "B16",
+    crop: "Winter Tomato",
+    operator: OP2,
+    title: "Kushtia Winter Tomato, open field",
+    description:
+      "Red, firm winter tomatoes grown in open fields around Kushtia, packed in ventilated crates for a safe delivery.",
+    district: "Kushtia",
+    harvestInDays: 105,
+    totalKg: 1000,
+    pricePerKg: 52,
+    minOrderKg: 10,
+    deliveryCharge: 100,
+    status: "open",
   },
 ];
 
@@ -378,6 +438,11 @@ const STATES = {
   },
   failed: {
     status: ORDER_STATUS.FAILED,
+    paymentStatus: PAYMENT_STATUS.UNPAID,
+    record: TRANSACTION_STATUS.FAILED,
+  },
+  cancelled: {
+    status: ORDER_STATUS.CANCELLED,
     paymentStatus: PAYMENT_STATUS.UNPAID,
     record: TRANSACTION_STATUS.CANCELLED,
   },
@@ -439,6 +504,7 @@ const ORDERS = [
   { batch: "B11", buyer: BUYER3, qty: 80, state: "paid" },
   { batch: "B12", buyer: BUYER2, qty: 20, state: "refund" },
   { batch: "B12", buyer: USER, qty: 10, state: "refund" },
+  { batch: "B13", buyer: BUYER3, qty: 15, state: "cancelled" },
 ];
 
 const run = async () => {
