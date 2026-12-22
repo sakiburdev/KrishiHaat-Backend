@@ -52,9 +52,11 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/sign-up/email") return;
+      const isSignUp = ctx.path === "/sign-up/email";
+      const isChangePassword = ctx.path === "/change-password";
+      if (!isSignUp && !isChangePassword) return;
 
-      const password = ctx.body?.password;
+      const password = isSignUp ? ctx.body?.password : ctx.body?.newPassword;
       const strong =
         typeof password === "string" &&
         password.length >= 6 &&
@@ -65,6 +67,16 @@ export const auth = betterAuth({
         throw new APIError("BAD_REQUEST", {
           message:
             "Password must be at least 6 characters and include an uppercase and a lowercase letter.",
+        });
+      }
+
+      if (
+        isChangePassword &&
+        typeof ctx.body?.currentPassword === "string" &&
+        ctx.body.currentPassword === ctx.body.newPassword
+      ) {
+        throw new APIError("BAD_REQUEST", {
+          message: "New password must be different from your current password.",
         });
       }
     }),
