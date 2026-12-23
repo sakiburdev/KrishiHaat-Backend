@@ -1,5 +1,6 @@
 import { Batch } from "./batch.model.js";
 import { Order } from "../order/order.model.js";
+import { runTransaction } from "../../config/db.js";
 import {
   BATCH_STATUS,
   BATCH_STATUS_LIST,
@@ -71,25 +72,28 @@ const changeStatus = async (operator, id, newStatus) => {
     return { status: "invalid_transition", from: batch.status, to: newStatus };
   }
 
-  const updated = await Batch.findOneAndUpdate(
-    { _id: batch._id, operatorEmail: operator.email, status: batch.status },
-    { $set: { status: newStatus } },
-    { new: true },
-  ).lean();
+  return runTransaction(async (session) => {
+    const updated = await Batch.findOneAndUpdate(
+      { _id: batch._id, operatorEmail: operator.email, status: batch.status },
+      { $set: { status: newStatus } },
+      { new: true, session },
+    ).lean();
 
-  if (!updated) return { status: "conflict" };
+    if (!updated) return { status: "conflict" };
 
-  const change = ORDER_CHANGES[newStatus];
-  const result = await Order.updateMany(
-    { batchId: batch._id, status: change.from },
-    { $set: change.set },
-  );
+    const change = ORDER_CHANGES[newStatus];
+    const result = await Order.updateMany(
+      { batchId: batch._id, status: change.from },
+      { $set: change.set },
+      { session },
+    );
 
-  return {
-    status: "updated",
-    batch: updated,
-    ordersUpdated: result.modifiedCount,
-  };
+    return {
+      status: "updated",
+      batch: updated,
+      ordersUpdated: result.modifiedCount,
+    };
+  });
 };
 
 const listOrders = async (operatorEmail, id) => {

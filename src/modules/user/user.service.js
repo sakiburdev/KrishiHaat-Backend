@@ -1,5 +1,6 @@
 import { User } from "./user.model.js";
 import { Batch } from "../batch/batch.model.js";
+import { runTransaction } from "../../config/db.js";
 import { DISTRICTS } from "../../lib/constants.js";
 import { ROLES } from "../../lib/roles.js";
 
@@ -96,18 +97,29 @@ const updateMe = async (email, body) => {
     return { status: "updated", user: toPublicUser(user) };
   }
 
-  const updated = await User.findOneAndUpdate({ email }, update, {
-    new: true,
-    runValidators: true,
-  }).lean();
+  const updated = await runTransaction(async (session) => {
+    const updatedUser = await User.findOneAndUpdate({ email }, update, {
+      new: true,
+      runValidators: true,
+      session,
+    }).lean();
+    if (!updatedUser) return null;
 
-  const batchChanges = {};
-  if (set.name !== undefined) batchChanges.operatorName = set.name;
-  if (set.farmName !== undefined) batchChanges.farmName = set.farmName;
-  if (Object.keys(batchChanges).length > 0) {
-    await Batch.updateMany({ operatorEmail: email }, { $set: batchChanges });
-  }
+    const batchChanges = {};
+    if (set.name !== undefined) batchChanges.operatorName = set.name;
+    if (set.farmName !== undefined) batchChanges.farmName = set.farmName;
+    if (Object.keys(batchChanges).length > 0) {
+      await Batch.updateMany(
+        { operatorEmail: email },
+        { $set: batchChanges },
+        { session },
+      );
+    }
 
+    return updatedUser;
+  });
+
+  if (!updated) return { status: "not_found" };
   return { status: "updated", user: toPublicUser(updated) };
 };
 
