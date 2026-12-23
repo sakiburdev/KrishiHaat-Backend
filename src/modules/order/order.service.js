@@ -11,7 +11,12 @@ import {
   ORDER_STATUS_LIST,
   PAYMENT_STATUS,
 } from "../../lib/constants.js";
-import { generateTranId, isObjectId, roundMoney } from "../../lib/helpers.js";
+import {
+  createPaymentActionToken,
+  generateTranId,
+  isObjectId,
+  roundMoney,
+} from "../../lib/helpers.js";
 import { isHarvestPassed } from "../../lib/dates.js";
 
 const PHONE_PATTERN = /^01[3-9]\d{8}$/;
@@ -74,6 +79,7 @@ const create = async (buyer, body) => {
   if (Object.keys(errors).length > 0) return { status: "invalid", errors };
 
   const tranId = generateTranId();
+  const cancelToken = createPaymentActionToken(tranId);
 
   const order = await Order.create({
     batchId: batch._id,
@@ -121,7 +127,7 @@ const create = async (buyer, body) => {
       metadata: { orderId: String(order._id), tranId },
       expires_at: Math.floor(Date.now() / 1000) + STRIPE_SESSION_MINUTES * 60,
       success_url: `${env.serverUrl}/api/payments/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${env.serverUrl}/api/payments/cancel?tran_id=${tranId}`,
+      cancel_url: `${env.serverUrl}/api/payments/cancel?tran_id=${tranId}&token=${encodeURIComponent(cancelToken)}`,
     });
   } catch (error) {
     console.error("Stripe session creation failed:", error.message);

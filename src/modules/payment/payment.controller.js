@@ -10,12 +10,18 @@ const success = async (req, res) => {
 };
 
 const cancel = async (req, res) => {
-  const { redirectUrl } = await paymentService.handleCancel(req.query.tran_id);
+  const { redirectUrl } = await paymentService.handleCancel(
+    req.query.tran_id,
+    req.query.token,
+  );
   res.redirect(redirectUrl);
 };
 
 const fail = async (req, res) => {
-  const { redirectUrl } = await paymentService.handleFail(req.query.tran_id);
+  const { redirectUrl } = await paymentService.handleFail(
+    req.query.tran_id,
+    req.query.token,
+  );
   res.redirect(redirectUrl);
 };
 

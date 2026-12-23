@@ -1,7 +1,8 @@
-import mongoose from "mongoose";
 import { Payment } from "./payment.model.js";
 import { Order } from "../order/order.model.js";
 import { Batch } from "../batch/batch.model.js";
+import { runTransaction } from "../../config/db.js";
+import { verifyPaymentActionToken } from "../../lib/helpers.js";
 import { stripe } from "../../lib/stripe.js";
 import { env } from "../../config/env.js";
 import { AppError } from "../../lib/http-error.js";
@@ -32,6 +33,9 @@ const resultUrl = (order) => {
       result: "refund_pending",
     });
   }
+  if (order.status === ORDER_STATUS.CANCELLED) {
+    return clientLink("/payment/cancel", { orderId: order._id });
+  }
   return clientLink("/payment/fail", { orderId: order._id });
 };
 
@@ -51,19 +55,6 @@ const buildPayment = (order, status, extra = {}) => ({
   operatorEmail: order.operatorEmail,
   ...extra,
 });
-
-const runTransaction = async (work) => {
-  const session = await mongoose.startSession();
-  try {
-    let result;
-    await session.withTransaction(async () => {
-      result = await work(session);
-    });
-    return result;
-  } finally {
-    await session.endSession();
-  }
-};
 
 const retrieveSession = async (sessionId) => {
   if (typeof sessionId !== "string" || !sessionId.startsWith("cs_")) {
@@ -94,6 +85,11 @@ const sessionMatchesOrder = (checkoutSession, order) =>
 
 // Close an unpaid pending order and record the failed/cancelled transaction atomically.
 const closeOrder = async (order, recordStatus) => {
+  const orderStatus =
+    recordStatus === TRANSACTION_STATUS.CANCELLED
+      ? ORDER_STATUS.CANCELLED
+      : ORDER_STATUS.FAILED;
+
   return runTransaction(async (session) => {
     const closed = await Order.findOneAndUpdate(
       {
@@ -101,7 +97,7 @@ const closeOrder = async (order, recordStatus) => {
         status: ORDER_STATUS.PENDING,
         paymentStatus: PAYMENT_STATUS.UNPAID,
       },
-      { $set: { status: ORDER_STATUS.FAILED } },
+      { $set: { status: orderStatus } },
       { new: true, session },
     ).lean();
 
@@ -111,6 +107,49 @@ const closeOrder = async (order, recordStatus) => {
 
     await Payment.create([buildPayment(order, recordStatus)], { session });
     return closed;
+  });
+};
+
+// A Stripe-paid session that fails local validation must never be confirmed or
+// treated as an ordinary unpaid failure. Keep the order cancelled with a pending
+// refund and record a FAILED payment row with Stripe references for reconciliation.
+const holdMismatchedPaidOrder = async (order, checkoutSession) => {
+  return runTransaction(async (session) => {
+    const held = await Order.findOneAndUpdate(
+      {
+        _id: order._id,
+        status: ORDER_STATUS.PENDING,
+        paymentStatus: PAYMENT_STATUS.UNPAID,
+      },
+      {
+        $set: {
+          status: ORDER_STATUS.CANCELLED,
+          paymentStatus: PAYMENT_STATUS.REFUND_PENDING,
+        },
+      },
+      { new: true, session },
+    ).lean();
+
+    if (!held) {
+      return Order.findById(order._id).session(session).lean();
+    }
+
+    const paymentMethod = checkoutSession.payment_intent?.payment_method;
+    const cardType = String(
+      paymentMethod?.card?.brand || paymentMethod?.type || "",
+    ).toUpperCase();
+
+    await Payment.create(
+      [
+        buildPayment(held, TRANSACTION_STATUS.FAILED, {
+          paymentIntentId: checkoutSession.payment_intent?.id,
+          cardType,
+        }),
+      ],
+      { session },
+    );
+
+    return held;
   });
 };
 
@@ -199,7 +238,7 @@ const reconcilePaidSession = async (checkoutSession) => {
     console.error(
       `Payment mismatch for ${order.tranId}: stripe ${checkoutSession.amount_total} ${checkoutSession.currency}, expected ${order.usdAmountCents} usd`,
     );
-    return closeOrder(order, TRANSACTION_STATUS.FAILED);
+    return holdMismatchedPaidOrder(order, checkoutSession);
   }
 
   return settlePaidOrder(checkoutSession, order);
@@ -220,7 +259,7 @@ const reconcileUnpaidSession = async (
       console.error(
         `Payment mismatch for ${order.tranId}: stripe ${checkoutSession.amount_total} ${checkoutSession.currency}, expected ${order.usdAmountCents} usd`,
       );
-      return closeOrder(order, TRANSACTION_STATUS.FAILED);
+      return holdMismatchedPaidOrder(order, checkoutSession);
     }
     return settlePaidOrder(checkoutSession, order);
   }
@@ -251,8 +290,8 @@ const expireAndCloseOrder = async (checkoutSession, order, recordStatus) => {
           return { status: "paid", order: await settlePaidOrder(latest, order) };
         }
         return {
-          status: "failed",
-          order: await closeOrder(order, TRANSACTION_STATUS.FAILED),
+          status: "held",
+          order: await holdMismatchedPaidOrder(order, latest),
         };
       }
       if (latest?.status !== "expired") {
@@ -291,10 +330,12 @@ const handleSuccess = async (sessionId) => {
 
   if (checkoutSession.payment_status !== "paid") {
     if (checkoutSession.status === "expired") {
-      const latest = await closeOrder(order, TRANSACTION_STATUS.FAILED);
-      if (latest && latest.paymentStatus !== PAYMENT_STATUS.UNPAID) {
-        return { redirectUrl: resultUrl(latest) };
-      }
+      const latest = await closeOrder(order, TRANSACTION_STATUS.CANCELLED);
+      return {
+        redirectUrl: latest
+          ? resultUrl(latest)
+          : clientLink("/payment/cancel", { orderId: order._id }),
+      };
     }
     return { redirectUrl: failUrl };
   }
@@ -303,7 +344,7 @@ const handleSuccess = async (sessionId) => {
     console.error(
       `Payment mismatch for ${order.tranId}: stripe ${checkoutSession.amount_total} ${checkoutSession.currency}, expected ${order.usdAmountCents} usd`,
     );
-    const latest = await closeOrder(order, TRANSACTION_STATUS.FAILED);
+    const latest = await holdMismatchedPaidOrder(order, checkoutSession);
     if (latest && latest.paymentStatus !== PAYMENT_STATUS.UNPAID) {
       return { redirectUrl: resultUrl(latest) };
     }
@@ -315,9 +356,12 @@ const handleSuccess = async (sessionId) => {
 };
 
 // Cancel and fail (always verify with Stripe before changing order/payment state)
-const closeByTranId = async (tranId, recordStatus, page) => {
+const closeByTranId = async (tranId, token, recordStatus, page) => {
   if (typeof tranId !== "string" || !tranId) {
     return { redirectUrl: clientLink(page) };
+  }
+  if (!verifyPaymentActionToken(tranId, token)) {
+    return { redirectUrl: clientLink(page, { reason: "invalid_token" }) };
   }
 
   const order = await Order.findOne({ tranId }).lean();
@@ -362,7 +406,7 @@ const closeByTranId = async (tranId, recordStatus, page) => {
 
   if (checkoutSession.payment_status === "paid") {
     if (!sessionMatchesOrder(checkoutSession, order)) {
-      const latest = await closeOrder(order, TRANSACTION_STATUS.FAILED);
+      const latest = await holdMismatchedPaidOrder(order, checkoutSession);
       return {
         redirectUrl:
           latest?.paymentStatus !== PAYMENT_STATUS.UNPAID
@@ -397,11 +441,11 @@ const closeByTranId = async (tranId, recordStatus, page) => {
   return { redirectUrl: clientLink(page, { orderId: order._id }) };
 };
 
-const handleCancel = (tranId) =>
-  closeByTranId(tranId, TRANSACTION_STATUS.CANCELLED, "/payment/cancel");
+const handleCancel = (tranId, token) =>
+  closeByTranId(tranId, token, TRANSACTION_STATUS.CANCELLED, "/payment/cancel");
 
-const handleFail = (tranId) =>
-  closeByTranId(tranId, TRANSACTION_STATUS.FAILED, "/payment/fail");
+const handleFail = (tranId, token) =>
+  closeByTranId(tranId, token, TRANSACTION_STATUS.FAILED, "/payment/fail");
 
 // Stripe webhook (raw request body must be verified before any JSON parsing)
 const handleWebhook = async (payload, signature) => {
@@ -474,7 +518,7 @@ const handleWebhook = async (payload, signature) => {
   return { received: true, type: event.type };
 };
 
-// Called when a buyer loads their orders: check Stripe before failing any stale pending order.
+// Called when a buyer loads their orders: check Stripe before closing stale pending orders.
 const reconcileStalePendingOrders = async (buyerEmail) => {
   const staleBefore = new Date(
     Date.now() - STALE_PENDING_MINUTES * 60 * 1000,
@@ -490,7 +534,7 @@ const reconcileStalePendingOrders = async (buyerEmail) => {
 
   for (const order of staleOrders) {
     if (!order.stripeSessionId) {
-      await closeOrder(order, TRANSACTION_STATUS.FAILED);
+      await closeOrder(order, TRANSACTION_STATUS.CANCELLED);
       continue;
     }
 
@@ -513,7 +557,7 @@ const reconcileStalePendingOrders = async (buyerEmail) => {
 
     if (checkoutSession.payment_status === "paid") {
       if (!sessionMatchesOrder(checkoutSession, order)) {
-        await closeOrder(order, TRANSACTION_STATUS.FAILED);
+        await holdMismatchedPaidOrder(order, checkoutSession);
         continue;
       }
       await settlePaidOrder(checkoutSession, order);
@@ -525,7 +569,7 @@ const reconcileStalePendingOrders = async (buyerEmail) => {
     const result = await expireAndCloseOrder(
       checkoutSession,
       order,
-      TRANSACTION_STATUS.FAILED,
+      TRANSACTION_STATUS.CANCELLED,
     );
     if (result.status === "unverified") continue;
   }
