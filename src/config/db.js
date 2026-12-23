@@ -23,3 +23,16 @@ export const connectDB = () => {
 
 export const mongoClient = new MongoClient(env.mongodbUri);
 export const authDb = mongoClient.db(DB_NAME);
+
+export const runTransaction = async (work) => {
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      result = await work(session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+};
