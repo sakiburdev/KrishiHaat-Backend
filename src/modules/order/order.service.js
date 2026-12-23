@@ -1,6 +1,7 @@
 import { Order } from "./order.model.js";
 import { Batch } from "../batch/batch.model.js";
 import { stripe } from "../../lib/stripe.js";
+import paymentService from "../payment/payment.service.js";
 import { env } from "../../config/env.js";
 import { AppError } from "../../lib/http-error.js";
 import {
@@ -16,21 +17,8 @@ import { isHarvestPassed } from "../../lib/dates.js";
 const PHONE_PATTERN = /^01[3-9]\d{8}$/;
 const MIN_STRIPE_CENTS = 50;
 const STRIPE_SESSION_MINUTES = 31;
-const STALE_PENDING_MINUTES = 35;
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
-
-const markStalePendingAsFailed = (buyerEmail) =>
-  Order.updateMany(
-    {
-      buyerEmail,
-      status: ORDER_STATUS.PENDING,
-      createdAt: {
-        $lt: new Date(Date.now() - STALE_PENDING_MINUTES * 60 * 1000),
-      },
-    },
-    { $set: { status: ORDER_STATUS.FAILED } },
-  );
 
 // Create an order and start the payment
 const create = async (buyer, body) => {
@@ -163,7 +151,7 @@ const create = async (buyer, body) => {
 
 // Buyer's own orders
 const listMine = async (buyerEmail, status) => {
-  await markStalePendingAsFailed(buyerEmail);
+  await paymentService.reconcileStalePendingOrders(buyerEmail);
 
   const filter = { buyerEmail };
   if (ORDER_STATUS_LIST.includes(status)) filter.status = status;

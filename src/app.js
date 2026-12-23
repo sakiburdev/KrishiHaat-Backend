@@ -8,6 +8,7 @@ import { sendSuccess } from "./lib/http-error.js";
 import router from "./routes/index.js";
 import { notFound } from "./middleware/not-found.js";
 import { errorHandler } from "./middleware/error-handler.js";
+import paymentController from "./modules/payment/payment.controller.js";
 
 const app = express();
 
@@ -19,6 +20,14 @@ app.use(
 );
 
 app.all("/api/auth/*splat", toNodeHandler(auth));
+
+// Stripe signature verification needs the unparsed raw body, so this route must be
+// mounted before express.json().
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  paymentController.webhook,
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

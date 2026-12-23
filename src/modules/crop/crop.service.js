@@ -35,6 +35,12 @@ const update = async (id, body) => {
   ).lean();
 
   if (!crop) return { status: "not_found" };
+
+  await Batch.updateMany(
+    { cropId: crop._id },
+    { $set: { cropName: crop.name, category: crop.category } },
+  );
+
   return { status: "updated", crop };
 };
 

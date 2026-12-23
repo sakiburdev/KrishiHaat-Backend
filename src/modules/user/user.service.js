@@ -1,4 +1,5 @@
 import { User } from "./user.model.js";
+import { Batch } from "../batch/batch.model.js";
 import { DISTRICTS } from "../../lib/constants.js";
 import { ROLES } from "../../lib/roles.js";
 
@@ -99,6 +100,13 @@ const updateMe = async (email, body) => {
     new: true,
     runValidators: true,
   }).lean();
+
+  const batchChanges = {};
+  if (set.name !== undefined) batchChanges.operatorName = set.name;
+  if (set.farmName !== undefined) batchChanges.farmName = set.farmName;
+  if (Object.keys(batchChanges).length > 0) {
+    await Batch.updateMany({ operatorEmail: email }, { $set: batchChanges });
+  }
 
   return { status: "updated", user: toPublicUser(updated) };
 };
