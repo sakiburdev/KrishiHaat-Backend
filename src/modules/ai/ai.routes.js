@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { verifyToken } from "../../middleware/verify-token.js";
-import { verifyUser, verifyOperator } from "../../middleware/role-guards.js";
+import {
+  verifyUser,
+  verifyOperator,
+  requireVerifiedOperator,
+} from "../../middleware/role-guards.js";
 import aiController from "./ai.controller.js";
 
 export const aiRouter = Router();
@@ -12,5 +16,6 @@ aiRouter.post(
   "/batch-description",
   verifyToken,
   verifyOperator,
+  requireVerifiedOperator,
   aiController.batchDescription,
 );
